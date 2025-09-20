@@ -8,3 +8,4 @@ retail-store-sample-app/
 
 # Ignore AWS CLI zip
 awscliv2.zip
+node_modules/

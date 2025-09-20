@@ -1,0 +1,10 @@
+# Ignore the cloned repository
+retail-store-sample-app/
+
+# Ignore Terraform state files
+.terraform/
+*.tfstate
+*.tfstate.backup
+
+# Ignore AWS CLI zip
+awscliv2.zip

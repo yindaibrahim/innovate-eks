@@ -1,84 +1,115 @@
-# InnovateMart Project Bedrock - Deployment Guide
+
+# InnovateMart Project Bedrock – Infrastructure Deployment
 
 ## Project Overview
+For this assignment, I deployed the InnovateMart retail store application on AWS using **Terraform** and **EKS**.  
+I started by testing things manually in the console and with AWS CLI to understand how they fit together, and then moved to Infrastructure as Code.  
+The goal was to practice both the fundamentals and automation.
 
-This project implements a production-ready AWS EKS infrastructure for InnovateMart's retail store application. The infrastructure was built using Terraform for infrastructure as code and Kubernetes for application deployment, following the requirements for Project Bedrock.
+---
 
-## Architecture Summary
+## Architecture Implementation
 
-The infrastructure consists of a VPC with public and private subnets in the us-east-1 region. The EKS cluster runs Kubernetes version 1.32 with managed node groups using t3.medium instances. The retail store application includes multiple microservices: UI service, catalog service, cart service, orders service, and checkout service.
+### Core Infrastructure
+- **VPC**: Custom VPC with public and private subnets in `us-east-1`.
+- **EKS Cluster**: Kubernetes (v1.32) cluster with managed node groups.
+- **Nodes**: Two `t3.medium` worker nodes.
+- **Networking**: Configured route tables and security groups for communication.
 
-For database persistence, I implemented AWS managed services including RDS PostgreSQL for the orders service, RDS MySQL for the catalog service, and DynamoDB for the carts service, replacing the original in-cluster databases.
+### Application Deployment
+- Deployed the **retail-store-sample-app** (UI, catalog, carts, orders, checkout).
+- Exposed the application using a **LoadBalancer** type service.
+- Verified pods and health checks were passing.
 
-## Access Instructions
+---
 
-The application is accessible through the AWS Load Balancer. The DNS endpoint for the load balancer will be provided separately in the credentials document.
+## Implementation Approach
 
-For development and testing purposes, you can also access the application using port-forwarding:
+### Manual First
+- Set up AWS CLI and confirmed permissions.
+- Created an EKS cluster manually and connected with `kubectl`.
+- Deployed sample services to confirm connectivity.
+- Learned about resource dependencies and order of setup.
 
-```bash
-kubectl port-forward svc/ui 8080:80
-```
+### Terraform Automation
+- Wrote custom Terraform configs step by step.
+- Fixed real issues like:
+  - Provider version mismatches.
+  - EKS API server connectivity problems.
+  - Timing/dependency issues between resources.
 
-Then access the application at http://localhost:8080
+---
 
-## Developer Access
+## Access Information
 
-I have created a dedicated IAM user for developer access with read-only permissions. The complete credentials including both console access and API credentials have been prepared and will be submitted separately through the designated credential submission field, as instructed. No credentials are stored in this repository.
+### Application Access
+- Accessible via the AWS Load Balancer created by Kubernetes.
+- For local testing:
+  ```bash
+  kubectl port-forward svc/ui 8080:80
+  # then open http://localhost:8080
+  ````
 
-The developer account has been configured with appropriate read-only permissions for:
-- Viewing EKS cluster information and status
-- Checking pod status and deployment information
-- Viewing service details and logs
-- Monitoring database instances without modification capabilities
+### Developer Access
 
-## Core Requirements Implementation
+* **IAM User**: `innovatemart-dev-ro`
+* **Permissions**: Read-only (EKS cluster info, describe resources, view logs).
 
-All core requirements have been successfully implemented and tested:
+---
 
-- EKS cluster and VPC provisioned completely through Terraform code
-- IAM roles and policies configured with least privilege access principles
-- CI/CD pipeline using GitHub Actions with proper branch-based automation
-- All microservices deployed and operational within the cluster
-- Read-only developer IAM user properly configured with necessary permissions
+## Technical Specifications
 
-## Bonus Objectives Implementation
+* **Kubernetes**: v1.32.8
+* **Terraform**: v1.13.3
+* **AWS Provider**: v5.100.0
+* **Node Type**: `t3.medium`
+* **Databases**:
 
-### Bonus 4.1 - Managed Persistence Layer: Completed
+  * PostgreSQL (orders) – RDS
+  * MySQL (catalog) – RDS
+  * DynamoDB (carts) – pay-per-request
+* **Secrets**: Stored in AWS Secrets Manager
 
-I successfully implemented the managed persistence layer by provisioning and configuring:
+---
 
-- RDS PostgreSQL instance for orders service
-- RDS MySQL instance for catalog service  
-- DynamoDB table for carts service
-- Secure credential management through AWS Secrets Manager
-- Updated Kubernetes ConfigMaps and Secrets to use managed services
+## Bonus Objectives
 
-The database instances were configured with cost-effective settings (db.t3.micro) while maintaining production readiness.
+* RDS PostgreSQL for orders service
+* RDS MySQL for catalog service
+* DynamoDB for carts
+* No plaintext passwords – used Secrets Manager
 
-### Bonus 4.2 - Advanced Networking: Partially Implemented
+I also tried to set up advanced networking with a custom domain and HTTPS. After 3 failed attempts and seeing the costs adding up, I decided to stop. 
 
-I attempted to implement the advanced networking bonus objective but encountered significant challenges that led me to make a strategic decision to pause full implementation.
+---
 
-During my attempts to configure the AWS Load Balancer Controller and implement HTTPS termination with custom domain routing, I faced two main issues:
+## Challenges & Learning
 
-First, I encountered unexpected configuration errors that required multiple attempts to resolve. Each failed attempt resulted in accumulated AWS resource costs.
+### Terraform Problems
 
-Second, as I worked through these issues, I realized that some of the advanced networking features would require ongoing costs that might not be sustainable for the project timeline. The ALB costs, potential Route 53 and certificate manager expenses, were adding up quickly considering the project constraints. The security considerations around certificate management and domain configuration were particularly complex, so I prioritized maintaining a stable, working submission. 
+* The AWS provider kept throwing plugin errors → had to delete and reinstall `.terraform` multiple times.
+* Accidentally created duplicate resources in my code that broke things.
+* State file issues when I tried to upgrade the EKS version.
 
-## Technical Details
+### Kubernetes Issues
 
-- EKS Cluster: Kubernetes version 1.32, 2 t3.medium worker nodes
-- Database Instances: db.t3.micro with 20GB storage, optimized for cost
-- Security: IAM least privilege principles, security group isolation, AWS Secrets Manager
-- Cost Optimization: Pay-per-request DynamoDB billing, single AZ RDS deployment
+* RBAC permissions weren’t working at first — the API server wasn’t ready when Terraform tried to configure it.
+* Had to learn how to manually fix things with `kubectl` when Terraform failed.
+
+### Database Migration
+
+* Switching to RDS was tricky:
+
+  * Credentials management.
+  * Security groups configuration.
+  * Making sure the app could actually connect.
+
+---
 
 ## Repository Structure
 
-- infrastructure/ - Complete Terraform configurations for all AWS resources
-- application/ - Kubernetes manifests and application configuration
-- .github/workflows/ - CI/CD pipeline definitions for automated deployment
-- docs/ - Additional documentation and architecture diagrams
-
-
-This implementation represents a complete production-ready infrastructure with appropriate security controls and cost management considerations, demonstrating the core requirements while making responsible decisions about optional enhancements.
+```
+infrastructure/    # Terraform configs
+application/       # Kubernetes manifests
+.github/workflows/ # CI/CD pipeline
+```
